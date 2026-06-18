@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Securing Agent Access — Semona Igama</title>
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- 01: Title ─────────────────────────────────── -->
+      <section class="slide-title">
+        <h1>What Builders Need to Know About <span class="accent">Securing Agent Access</span></h1>
+        <p class="speaker">Semona Igama &nbsp;·&nbsp; Developer Advocate &nbsp;·&nbsp; Okta</p>
+        <aside class="notes">
+          Welcome! Quick show of hands — who here has connected an AI tool to their work account in the last 6 months? Keep your hand up if you clicked through the permissions screen without reading it.
+        </aside>
+      </section>
+
+      <!-- 02: The Hook ───────────────────────────────── -->
+      <section>
+        <h2>It started with one click.</h2>
+        <p class="fragment">An engineer connected an AI note-taking app to their work account.</p>
+        <p class="fragment">Clicked <code>"Allow All"</code>.</p>
+        <p class="fragment mono-lg">Six weeks of silent access.</p>
+        <p class="fragment muted">Internal systems. Customer secrets. Undetected.</p>
+        <aside class="notes">
+          Let this land. No dramatic music needed — the silence is the scary part. This isn't a hypothetical.
+        </aside>
+      </section>
+
+      <!-- 03: How the breach unfolded ───────────────── -->
+      <section>
+        <h2>How it unfolded</h2>
+        <ul>
+          <li class="fragment">The note-taking app stored a broad OAuth token</li>
+          <li class="fragment">That token was stolen — no scope limits, no expiry</li>
+          <li class="fragment">Attackers replayed it against a major cloud platform</li>
+          <li class="fragment">Six weeks of read/write access to internal systems</li>
+          <li class="fragment">Customer data exposed before anyone noticed</li>
+        </ul>
+        <aside class="notes">
+          The token was the door. It was left wide open — no lock, no alarm, no expiry. One stolen credential, total access.
+        </aside>
+      </section>
+
+      <!-- 04: Meanwhile ──────────────────────────────── -->
+      <section>
+        <h2>Meanwhile...</h2>
+        <p class="fragment">We're all <span class="accent">vibe coding</span> apps that connect to AI agents</p>
+        <p class="fragment">around the clock</p>
+        <p class="fragment">using OAuth patterns built for <em>humans clicking buttons.</em></p>
+        <aside class="notes">
+          Vibe coding isn't a criticism — it's the reality. Speed is the default. Security is an afterthought. That's what we're here to change today.
+        </aside>
+      </section>
+
+      <!-- 05: The core problem ───────────────────────── -->
+      <section>
+        <h2>The core problem</h2>
+        <div class="two-col">
+          <div>
+            <p class="label">OAuth was designed for</p>
+            <p>A user. A browser.<br>A one-time consent screen.</p>
+          </div>
+          <div>
+            <p class="label">AI agents are</p>
+            <p>Autonomous. Persistent.<br>Always connected.</p>
+          </div>
+        </div>
+        <p class="fragment callout">Legacy OAuth has no concept of least privilege for automated workflows.</p>
+        <aside class="notes">
+          This is the fundamental mismatch. OAuth was designed for a different era and a different actor. Agents don't "consent" — they just act.
+        </aside>
+      </section>
+
+      <!-- 06: Introducing XAA ─────────────────────────── -->
+      <section>
+        <h2>Cross App Access <span class="accent">(XAA)</span></h2>
+        <p>An emerging open standard for secure app-to-app and AI-to-app connections.</p>
+        <ul>
+          <li class="fragment">Built for automated workflows — not human consent flows</li>
+          <li class="fragment">Eliminates friction for builders</li>
+          <li class="fragment">High security without requiring a security background</li>
+          <li class="fragment">Grant, scope, and revoke with precision</li>
+        </ul>
+        <aside class="notes">
+          XAA is the answer to the mismatch. Designed from the ground up for agents, automation, and app-to-app communication. And it's built to be usable by every developer — not just security engineers.
+        </aside>
+      </section>
+
+      <!-- 07: Secure by Design ───────────────────────── -->
+      <section>
+        <h2>Secure by Design</h2>
+        <div class="three-col">
+          <div class="fragment">
+            <h3 class="accent">Grant</h3>
+            <p>Request only the permissions the task actually needs.</p>
+          </div>
+          <div class="fragment">
+            <h3 class="accent">Scope</h3>
+            <p>Fine-grained control over what agents can access — and when.</p>
+          </div>
+          <div class="fragment">
+            <h3 class="accent">Revoke</h3>
+            <p>Instant, auditable removal. No orphaned tokens.</p>
+          </div>
+        </div>
+        <aside class="notes">
+          These three verbs are the core of XAA. You don't need to know cryptography to use them — you just need to think about them when you build.
+        </aside>
+      </section>
+
+      <!-- 08: Code — before ──────────────────────────── -->
+      <section>
+        <h2>Before XAA</h2>
+        <pre><code class="language-python" data-trim data-noescape>
+# Legacy: broad OAuth token — convenient, dangerous
+def connect_agent(user_id: str):
+    token = oauth_client.get_token(
+        scopes=["*"],              # everything
+        grant_type="client_credentials",
+        # no expiry, no subject binding, no audit trail
+    )
+    agent.attach_token(token)
+        </code></pre>
+        <aside class="notes">
+          This is what most AI integrations look like today. It works. Until it doesn't. One leaked token, and the attacker has everything your agent has — forever.
+        </aside>
+      </section>
+
+      <!-- 09: Code — with XAA ────────────────────────── -->
+      <section>
+        <h2>With XAA</h2>
+        <pre><code class="language-python" data-trim data-noescape>
+# XAA: scoped, delegated, time-limited, traceable
+def connect_agent(user_id: str, task: Task):
+    token = xaa_client.delegate_access(
+        subject=user_id,
+        scopes=task.required_scopes(),   # minimal
+        ttl=task.estimated_duration(),   # time-limited
+        audit_label=task.id              # traceable
+    )
+    agent.attach_token(token)
+        </code></pre>
+        <aside class="notes">
+          Same interface — dramatically different security posture. The agent only gets what it needs, for exactly as long as it needs it. When the task is done, access is gone.
+        </aside>
+      </section>
+
+      <!-- 10: xaa.dev playground ─────────────────────── -->
+      <section>
+        <h2>Try it yourself</h2>
+        <p class="large accent">xaa.dev</p>
+        <p>End-to-end sandbox — no setup required.</p>
+        <ul>
+          <li class="fragment">Real token flows</li>
+          <li class="fragment">Interactive playground</li>
+          <li class="fragment">From zero to activated in minutes</li>
+        </ul>
+        <aside class="notes">
+          Pull this up on your laptop now if you want — I'll walk through it live. We'll go from zero to a working delegated token in under 5 minutes.
+        </aside>
+      </section>
+
+      <!-- 11: The enterprise question ───────────────── -->
+      <section>
+        <blockquote>
+          "If an enterprise customer asked how your app grants, scopes, and revokes access — would you have an answer?"
+        </blockquote>
+        <aside class="notes">
+          Pause here. Let them sit with this. Most builders today don't have an answer. XAA gives you one. That answer becomes a feature.
+        </aside>
+      </section>
+
+      <!-- 12: Call to Action ──────────────────────────── -->
+      <section class="slide-cta">
+        <h2>Integrate XAA today.</h2>
+        <h2 class="accent">Lead tomorrow.</h2>
+        <p class="fragment muted" style="margin-top: 1.5em;">xaa.dev &nbsp;·&nbsp; @semonaigama</p>
+        <aside class="notes">
+          Thank you. Let's talk — questions, implementation questions, anything. I'm also around after the session.
+        </aside>
+      </section>
+
+    </div>
+  </div>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
