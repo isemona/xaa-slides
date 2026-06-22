@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Talk Title — Speaker Name</title>
+  <title>OAuth Security: Auth Code Grant & PKCE</title>
 </head>
 <body>
   <div class="reveal">
@@ -11,174 +11,194 @@
 
       <!-- 01: Title ─────────────────────────────────── -->
       <section class="slide-title">
-        <h1>[Talk Title] <span class="accent">[Subtitle or Key Phrase]</span></h1>
-        <p class="speaker">[Your Name] &nbsp;·&nbsp; [Role] &nbsp;·&nbsp; [Company]</p>
+        <h1>Authorization Code Grant <span class="accent">& PKCE</span></h1>
+        <p class="speaker">OAuth Security Best Practices &nbsp;·&nbsp; RFC draft-ietf-oauth-security-topics §3.1.1</p>
         <aside class="notes">
-          Opening hook or audience warm-up question.
+          This deck walks through section 3.1.1 of the OAuth Security Best Current Practice draft. We'll cover what PKCE is, why it's now required for all clients, and how to implement it.
         </aside>
       </section>
 
-      <!-- 02: Hook ───────────────────────────────────── -->
+      <!-- 02: The Authorization Code Grant ──────────── -->
       <section>
-        <h2>[Opening statement.]</h2>
-        <p class="fragment">[Build the story — first beat.]</p>
-        <p class="fragment">[Second beat.]</p>
-        <p class="fragment mono-lg">[The punchline or surprising fact.]</p>
-        <p class="fragment muted">[Consequence or stakes.]</p>
-        <aside class="notes">
-          Let this land before moving on.
-        </aside>
-      </section>
-
-      <!-- 03: Context / Background ───────────────────── -->
-      <section>
-        <h2>[How it happened / Context]</h2>
+        <h2>The Authorization Code Grant</h2>
+        <p>The most common OAuth 2.0 flow — used when a client needs to act on behalf of a user.</p>
         <ul>
-          <li class="fragment">[First detail]</li>
-          <li class="fragment">[Second detail]</li>
-          <li class="fragment">[Third detail]</li>
-          <li class="fragment">[Fourth detail]</li>
-          <li class="fragment">[Outcome]</li>
+          <li class="fragment">User is redirected to the authorization server</li>
+          <li class="fragment">They log in and consent to scopes</li>
+          <li class="fragment">Auth server returns a short-lived <code>authorization_code</code></li>
+          <li class="fragment">Client exchanges the code for tokens at the token endpoint</li>
+        </ul>
+        <p class="fragment callout">The code is temporary — but if an attacker intercepts it, they can exchange it first.</p>
+        <aside class="notes">
+          Make sure the intern understands the basic flow before getting into PKCE. Draw it out if needed.
+        </aside>
+      </section>
+
+      <!-- 03: The threat ─────────────────────────────── -->
+      <section>
+        <h2>The threat: code injection</h2>
+        <p>An attacker intercepts or steals the <code>authorization_code</code> before the legitimate client can use it.</p>
+        <ul>
+          <li class="fragment">Codes can leak via browser history, referrer headers, or open redirects</li>
+          <li class="fragment">Attacker injects the stolen code into their own session</li>
+          <li class="fragment">Auth server has no way to tell the legitimate client from the attacker</li>
+          <li class="fragment">Attacker receives a valid access token — without ever logging in</li>
         </ul>
         <aside class="notes">
-          Walk through the context your audience needs before the main argument.
+          This is the "authorization code injection" attack. PKCE was designed specifically to prevent this.
         </aside>
       </section>
 
-      <!-- 04: The Wider Pattern ──────────────────────── -->
+      <!-- 04: Enter PKCE ─────────────────────────────── -->
       <section>
-        <h2>[Why this is everyone's problem]</h2>
-        <p class="fragment">[Relatable observation about the audience's world]</p>
-        <p class="fragment">[Deepen it]</p>
-        <p class="fragment">using <em>[familiar thing]</em> built for <em>[old assumption].</em></p>
-        <aside class="notes">
-          Connect the opening story to the audience's day-to-day.
-        </aside>
-      </section>
-
-      <!-- 05: The Problem ────────────────────────────── -->
-      <section>
-        <h2>[The core tension]</h2>
-        <div class="two-col">
+        <h2>Enter <span class="accent">PKCE</span></h2>
+        <p>Proof Key for Code Exchange — <a style="color: var(--accent)">RFC 7636</a></p>
+        <p class="fragment">Binds the authorization request to the token exchange using a secret only the legitimate client knows.</p>
+        <div class="fragment two-col" style="margin-top: 1em;">
           <div>
-            <p class="label">[Old model] was designed for</p>
-            <p>[How the old world worked.]</p>
+            <p class="label">Without PKCE</p>
+            <p>Anyone who has the code can exchange it.</p>
           </div>
           <div>
-            <p class="label">[New reality] is</p>
-            <p>[How the new world actually works.]</p>
+            <p class="label">With PKCE</p>
+            <p>Only the client that started the flow can complete it.</p>
           </div>
         </div>
-        <p class="fragment callout">[One-sentence distillation of the mismatch.]</p>
         <aside class="notes">
-          This is the "aha" slide. Give it a beat.
+          PKCE was originally designed for mobile/native apps that couldn't keep a client secret. The security draft now requires it for all OAuth clients.
         </aside>
       </section>
 
-      <!-- 06: The Solution ───────────────────────────── -->
+      <!-- 05: How it works ───────────────────────────── -->
       <section>
-        <h2>[Solution Name] <span class="accent">([Abbreviation])</span></h2>
-        <p>[One-sentence definition.]</p>
-        <ul>
-          <li class="fragment">[Benefit one]</li>
-          <li class="fragment">[Benefit two]</li>
-          <li class="fragment">[Benefit three]</li>
-          <li class="fragment">[Benefit four]</li>
-        </ul>
-        <aside class="notes">
-          Introduce the solution clearly before going into how it works.
-        </aside>
-      </section>
-
-      <!-- 07: How It Works ───────────────────────────── -->
-      <section>
-        <h2>[Core mechanism]</h2>
+        <h2>How PKCE works</h2>
         <div class="three-col">
           <div class="fragment">
-            <h3 class="accent">[Verb 1]</h3>
-            <p>[What this means in practice.]</p>
+            <h3 class="accent">1. Verifier</h3>
+            <p>Client generates a random secret — the <code>code_verifier</code>.</p>
           </div>
           <div class="fragment">
-            <h3 class="accent">[Verb 2]</h3>
-            <p>[What this means in practice.]</p>
+            <h3 class="accent">2. Challenge</h3>
+            <p>Client hashes it (S256) → <code>code_challenge</code>. Sends only the hash in the auth request.</p>
           </div>
           <div class="fragment">
-            <h3 class="accent">[Verb 3]</h3>
-            <p>[What this means in practice.]</p>
+            <h3 class="accent">3. Verify</h3>
+            <p>At token exchange, client sends the original verifier. Auth server re-hashes and checks it matches.</p>
           </div>
         </div>
+        <p class="fragment callout">An attacker who intercepts the code never sees the verifier — so they can't complete the exchange.</p>
         <aside class="notes">
-          Three verbs, three concepts. Keep it tight.
+          The key insight: the hash is public (sent in the auth request), but the verifier is never transmitted until the token exchange — and only the legitimate client has it.
         </aside>
       </section>
 
-      <!-- 08: Code — Before ──────────────────────────── -->
+      <!-- 06: Client requirements ────────────────────── -->
       <section>
-        <h2>Before [Solution]</h2>
-        <pre><code class="language-python" data-trim data-noescape>
-# The old way — [describe the problem in one line]
-def example_before():
-    result = old_api.do_thing(
-        param="broad_value",    # too permissive
-        # missing: expiry, audit, scoping
-    )
-    return result
-        </code></pre>
-        <aside class="notes">
-          Show the familiar pattern, then point out what's missing.
-        </aside>
-      </section>
-
-      <!-- 09: Code — After ───────────────────────────── -->
-      <section>
-        <h2>With [Solution]</h2>
-        <pre><code class="language-python" data-trim data-noescape>
-# The new way — [describe the improvement]
-def example_after(context):
-    result = new_api.do_thing(
-        scopes=context.required_scopes(),   # minimal
-        ttl=context.estimated_duration(),   # time-limited
-        audit_label=context.id              # traceable
-    )
-    return result
-        </code></pre>
-        <aside class="notes">
-          Same interface shape, dramatically different posture.
-        </aside>
-      </section>
-
-      <!-- 10: Demo / Playground ──────────────────────── -->
-      <section>
-        <h2>Try it yourself</h2>
-        <p class="large accent">[resource URL or tool name]</p>
-        <p>[One-line description of what they can do here.]</p>
+        <h2>Client requirements <span class="muted" style="font-size: 0.6em; font-weight: 400;">§3.1.1</span></h2>
         <ul>
-          <li class="fragment">[Thing they'll experience]</li>
-          <li class="fragment">[Thing they'll experience]</li>
-          <li class="fragment">[Thing they'll experience]</li>
+          <li class="fragment">PKCE is required for <em>all</em> authorization code grant clients — not just native apps</li>
+          <li class="fragment">The <code>code_verifier</code> must be transaction-specific and tied to the user agent</li>
+          <li class="fragment">Use <code>S256</code> — it's currently the only method that doesn't expose the verifier</li>
+          <li class="fragment">OpenID Connect clients may use <code>nonce</code> + ID Token claim as an alternative</li>
         </ul>
         <aside class="notes">
-          Optionally demo live here.
+          "Transaction-specific" means a new verifier must be generated for every single authorization request — you cannot reuse them.
         </aside>
       </section>
 
-      <!-- 11: Challenge / Quote ──────────────────────── -->
+      <!-- 07: Why S256, not plain ─────────────────────── -->
       <section>
-        <blockquote>
-          "[Provocative question or challenge that lands the stakes for the audience.]"
-        </blockquote>
+        <h2>Why <span class="accent">S256</span> — not <code>plain</code></h2>
+        <p>PKCE supports two challenge methods:</p>
+        <div class="two-col" style="margin: 0.8em 0;">
+          <div>
+            <p class="label">plain</p>
+            <p><code>code_challenge = code_verifier</code></p>
+            <p style="font-size: 0.65em; color: var(--muted); margin-top: 0.5em;">The verifier is sent in the authorization request — readable by anyone who can observe that request.</p>
+          </div>
+          <div>
+            <p class="label">S256 (SHA-256)</p>
+            <p><code>code_challenge = BASE64URL(SHA256(verifier))</code></p>
+            <p style="font-size: 0.65em; color: var(--muted); margin-top: 0.5em;">Only the hash is sent. The verifier stays secret until the token exchange.</p>
+          </div>
+        </div>
+        <p class="fragment callout">If an attacker (A4) can read authorization requests, <code>plain</code> completely defeats PKCE. Use <code>S256</code>.</p>
         <aside class="notes">
-          Pause. Let them sit with it.
+          The RFC calls out "attacker A4" specifically — a threat model actor who can read auth requests (e.g. via browser history, logs, or network inspection). S256 makes PKCE meaningful against this attacker.
         </aside>
       </section>
 
-      <!-- 12: Call to Action ──────────────────────────── -->
-      <section class="slide-cta">
-        <h2>[Action phrase.]</h2>
-        <h2 class="accent">[Outcome or aspiration.]</h2>
-        <p class="fragment muted" style="margin-top: 1.5em;">[resource] &nbsp;·&nbsp; [@handle]</p>
+      <!-- 08: Server requirements ────────────────────── -->
+      <section>
+        <h2>Authorization server requirements</h2>
+        <ul>
+          <li class="fragment">MUST support PKCE</li>
+          <li class="fragment">SHOULD advertise support via <code>code_challenge_methods_supported</code> in AS metadata</li>
+          <li class="fragment">SHOULD follow RFC 6819 §4.4.1.1 recommendations on code replay prevention</li>
+        </ul>
+        <p class="fragment callout">If you're building or configuring an auth server — PKCE support is not optional.</p>
         <aside class="notes">
-          Thank you. Open for questions.
+          For Okta specifically: PKCE is supported and can be enforced at the app level. Worth knowing how to verify this in the admin console.
+        </aside>
+      </section>
+
+      <!-- 09: Code ───────────────────────────────────── -->
+      <section>
+        <h2>PKCE in practice</h2>
+        <pre><code class="language-python" data-trim data-noescape>
+import hashlib, secrets, base64
+
+# Step 1: generate a per-request code verifier
+code_verifier = secrets.token_urlsafe(64)
+
+# Step 2: derive the S256 challenge
+digest = hashlib.sha256(code_verifier.encode()).digest()
+code_challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+# Step 3: include the challenge in the authorization request
+auth_params = {
+    "response_type": "code",
+    "code_challenge": code_challenge,
+    "code_challenge_method": "S256",
+    # ... client_id, redirect_uri, scope, state
+}
+
+# Step 4: at token exchange, send the original verifier
+token_params = {
+    "grant_type": "authorization_code",
+    "code": authorization_code,
+    "code_verifier": code_verifier,  # server hashes this and checks it matches
+}
+        </code></pre>
+        <aside class="notes">
+          Walk through each step slowly. The key thing to emphasize: the verifier and challenge are generated fresh every single request.
+        </aside>
+      </section>
+
+      <!-- 10: Key takeaways ──────────────────────────── -->
+      <section>
+        <h2>Key takeaways</h2>
+        <ul>
+          <li class="fragment">Authorization code injection is a real, practical threat</li>
+          <li class="fragment">PKCE is now required for <em>all</em> OAuth clients using the auth code grant</li>
+          <li class="fragment">Always use <code>S256</code> — never <code>plain</code></li>
+          <li class="fragment">Generate a new <code>code_verifier</code> per transaction — never reuse</li>
+          <li class="fragment">Auth servers must support and advertise PKCE</li>
+        </ul>
+        <aside class="notes">
+          Good place to check for understanding: ask the intern to explain back the difference between the verifier and the challenge.
+        </aside>
+      </section>
+
+      <!-- 11: Reference ──────────────────────────────── -->
+      <section class="slide-cta">
+        <h2>Read the source.</h2>
+        <h2 class="accent">Know the why.</h2>
+        <p class="fragment muted" style="margin-top: 1.5em;">
+          draft-ietf-oauth-security-topics §3.1.1 &nbsp;·&nbsp; RFC 7636
+        </p>
+        <aside class="notes">
+          Encourage reading the actual RFC — it's surprisingly readable and the threat model section is excellent context.
         </aside>
       </section>
 
