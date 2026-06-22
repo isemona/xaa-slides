@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Talk Title — Speaker Name</title>
+  <title>OAuth 2.0 Security Best Current Practices — RFC 9700</title>
 </head>
 <body>
   <div class="reveal">
@@ -11,174 +11,270 @@
 
       <!-- 01: Title ─────────────────────────────────── -->
       <section class="slide-title">
-        <h1>[Talk Title] <span class="accent">[Subtitle or Key Phrase]</span></h1>
-        <p class="speaker">[Your Name] &nbsp;·&nbsp; [Role] &nbsp;·&nbsp; [Company]</p>
+        <h1>OAuth 2.0 <span class="accent">Security Best Current Practices</span></h1>
+        <p class="speaker">RFC 9700 &nbsp;·&nbsp; January 2025 &nbsp;·&nbsp; Learning & Onboarding</p>
         <aside class="notes">
-          Opening hook or audience warm-up question.
+          This deck is a guided walkthrough of RFC 9700 — the official security baseline for modern OAuth deployments. We'll cover the threat model, key attacks, and what you're required to do about them.
         </aside>
       </section>
 
-      <!-- 02: Hook ───────────────────────────────────── -->
+      <!-- 02: What is RFC 9700 ───────────────────────── -->
       <section>
-        <h2>[Opening statement.]</h2>
-        <p class="fragment">[Build the story — first beat.]</p>
-        <p class="fragment">[Second beat.]</p>
-        <p class="fragment mono-lg">[The punchline or surprising fact.]</p>
-        <p class="fragment muted">[Consequence or stakes.]</p>
-        <aside class="notes">
-          Let this land before moving on.
-        </aside>
-      </section>
-
-      <!-- 03: Context / Background ───────────────────── -->
-      <section>
-        <h2>[How it happened / Context]</h2>
+        <h2>What is RFC 9700?</h2>
+        <p>The security baseline for modern OAuth 2.0 deployments, published January 2025.</p>
         <ul>
-          <li class="fragment">[First detail]</li>
-          <li class="fragment">[Second detail]</li>
-          <li class="fragment">[Third detail]</li>
-          <li class="fragment">[Fourth detail]</li>
-          <li class="fragment">[Outcome]</li>
+          <li class="fragment">Updates RFC 6749 (OAuth core), RFC 6750 (Bearer tokens), RFC 6819 (threat model)</li>
+          <li class="fragment">Addresses implementation weaknesses found since OAuth's original release</li>
+          <li class="fragment">Covers threats introduced by dynamic deployments, SPAs, and mobile apps</li>
+          <li class="fragment">Sets normative <code>MUST</code> / <code>MUST NOT</code> requirements for clients and servers</li>
         </ul>
+        <p class="fragment callout">If you're building or securing any OAuth integration, this is the document to know.</p>
         <aside class="notes">
-          Walk through the context your audience needs before the main argument.
+          Think of RFC 9700 as the "security patch" for the OAuth spec. The original RFCs left a lot of implementation decisions open — this one closes those gaps with hard requirements.
         </aside>
       </section>
 
-      <!-- 04: The Wider Pattern ──────────────────────── -->
+      <!-- 03: The Attacker Model ─────────────────────── -->
       <section>
-        <h2>[Why this is everyone's problem]</h2>
-        <p class="fragment">[Relatable observation about the audience's world]</p>
-        <p class="fragment">[Deepen it]</p>
-        <p class="fragment">using <em>[familiar thing]</em> built for <em>[old assumption].</em></p>
+        <h2>Know your attacker</h2>
+        <p>RFC 9700 defines five attacker types. Requirements are justified against specific attackers.</p>
+        <ul>
+          <li class="fragment"><span class="accent">A1</span> — Web attacker: operates malicious endpoints, registers OAuth clients</li>
+          <li class="fragment"><span class="accent">A2</span> — Network attacker: intercepts and modifies traffic (MITM)</li>
+          <li class="fragment"><span class="accent">A3</span> — Can read (not modify) authorization responses</li>
+          <li class="fragment"><span class="accent">A4</span> — Can read (not modify) authorization requests</li>
+          <li class="fragment"><span class="accent">A5</span> — Can acquire issued access tokens</li>
+        </ul>
+        <p class="fragment callout">Attackers may collaborate. A1 and A2 can also act as resource owners.</p>
         <aside class="notes">
-          Connect the opening story to the audience's day-to-day.
+          This is the most important conceptual foundation. Every MUST in the RFC maps to defending against one or more of these attackers. Ask: when we look at a rule later, which attacker does it defend against?
         </aside>
       </section>
 
-      <!-- 05: The Problem ────────────────────────────── -->
+      <!-- 04: Redirect URI Protection ───────────────── -->
       <section>
-        <h2>[The core tension]</h2>
+        <h2>Protecting redirect URIs</h2>
+        <p>Authorization codes and tokens travel via redirects — URIs are a primary attack surface.</p>
+        <ul>
+          <li class="fragment">Authorization servers <strong>MUST</strong> use exact string matching — no pattern matching, no wildcards</li>
+          <li class="fragment">Clients and servers <strong>MUST NOT</strong> expose open redirectors</li>
+          <li class="fragment"><code>http://</code> redirect URIs are prohibited except <code>localhost</code> for native apps</li>
+          <li class="fragment">Wildcard subdomains are exploitable via subdomain takeover</li>
+        </ul>
+        <p class="fragment callout">A single misconfigured redirect URI can hand an attacker a valid authorization code.</p>
+        <aside class="notes">
+          Pattern matching (e.g. "any URL starting with https://myapp.com") seems safe but is not. Subdomain takeover means an attacker can register evil.myapp.com and steal codes. Exact matching is the only safe option.
+        </aside>
+      </section>
+
+      <!-- 05: Authorization Code Grant + PKCE ───────── -->
+      <section>
+        <h2>Authorization code grant <span class="accent">+ PKCE</span></h2>
+        <p>PKCE (RFC 7636) is now required — not just for native apps, for everyone.</p>
+        <div class="two-col" style="margin: 0.8em 0;">
+          <div>
+            <p class="label">Clients MUST</p>
+            <ul style="margin: 0;">
+              <li class="fragment">Use PKCE for all auth code flows</li>
+              <li class="fragment">Use <code>S256</code> challenge method only</li>
+              <li class="fragment">Generate a fresh verifier per transaction</li>
+            </ul>
+          </div>
+          <div>
+            <p class="label">Servers MUST</p>
+            <ul style="margin: 0;">
+              <li class="fragment">Support and enforce PKCE</li>
+              <li class="fragment">Reject <code>code_verifier</code> if no challenge was sent</li>
+              <li class="fragment">Prevent PKCE downgrade attacks</li>
+            </ul>
+          </div>
+        </div>
+        <aside class="notes">
+          PKCE downgrade: an attacker strips the code_challenge from the request, creating an unbound code they can inject elsewhere. The fix: if no challenge was registered for a code, reject any token request that includes a verifier.
+        </aside>
+      </section>
+
+      <!-- 06: Grants to avoid ────────────────────────── -->
+      <section>
+        <h2>Grants to avoid</h2>
         <div class="two-col">
           <div>
-            <p class="label">[Old model] was designed for</p>
-            <p>[How the old world worked.]</p>
+            <p class="label">Implicit grant</p>
+            <p>Clients <strong>SHOULD NOT</strong> use <code>response_type=token</code>.</p>
+            <p style="font-size: 0.65em; color: var(--muted); margin-top: 0.5em;">Tokens in URL fragments leak via browser history and referrers. No sender-constraining mechanism exists for implicit tokens.</p>
           </div>
           <div>
-            <p class="label">[New reality] is</p>
-            <p>[How the new world actually works.]</p>
+            <p class="label">Resource Owner Password Credentials</p>
+            <p>Clients <strong>MUST NOT</strong> use ROPC.</p>
+            <p style="font-size: 0.65em; color: var(--muted); margin-top: 0.5em;">Exposes the user's credentials directly to the client. Incompatible with MFA, SSO, and modern identity providers.</p>
           </div>
         </div>
-        <p class="fragment callout">[One-sentence distillation of the mismatch.]</p>
+        <p class="fragment callout">Use the authorization code grant with PKCE instead — for all client types.</p>
         <aside class="notes">
-          This is the "aha" slide. Give it a beat.
+          ROPC is the "just give us your username and password" flow. It was always problematic, but it's now explicitly banned. Implicit was useful before CORS existed — it's no longer needed.
         </aside>
       </section>
 
-      <!-- 06: The Solution ───────────────────────────── -->
+      <!-- 07: Token Security ─────────────────────────── -->
       <section>
-        <h2>[Solution Name] <span class="accent">([Abbreviation])</span></h2>
-        <p>[One-sentence definition.]</p>
-        <ul>
-          <li class="fragment">[Benefit one]</li>
-          <li class="fragment">[Benefit two]</li>
-          <li class="fragment">[Benefit three]</li>
-          <li class="fragment">[Benefit four]</li>
-        </ul>
-        <aside class="notes">
-          Introduce the solution clearly before going into how it works.
-        </aside>
-      </section>
-
-      <!-- 07: How It Works ───────────────────────────── -->
-      <section>
-        <h2>[Core mechanism]</h2>
+        <h2>Token security</h2>
         <div class="three-col">
           <div class="fragment">
-            <h3 class="accent">[Verb 1]</h3>
-            <p>[What this means in practice.]</p>
+            <h3 class="accent">Sender-constrain</h3>
+            <p>Bind tokens to the client's key material. mTLS (RFC 8705) or DPoP (RFC 9449).</p>
           </div>
           <div class="fragment">
-            <h3 class="accent">[Verb 2]</h3>
-            <p>[What this means in practice.]</p>
+            <h3 class="accent">Audience-restrict</h3>
+            <p>Tokens valid only at the intended resource server. Use <code>aud</code>, <code>scope</code>, or <code>resource</code> (RFC 8707).</p>
           </div>
           <div class="fragment">
-            <h3 class="accent">[Verb 3]</h3>
-            <p>[What this means in practice.]</p>
+            <h3 class="accent">Rotate refresh tokens</h3>
+            <p>Public clients: sender-constrain or rotate. Issue a new token each use; invalidate the old one.</p>
+          </div>
+        </div>
+        <p class="fragment callout">A stolen token that is sender-constrained and audience-restricted is useless to an attacker.</p>
+        <aside class="notes">
+          Think of sender-constraining like a hotel key that only works for the guest who checked in — even if someone copies it, it won't work for them. Audience restriction is like that key only opening one specific room.
+        </aside>
+      </section>
+
+      <!-- 08: Client Authentication ─────────────────── -->
+      <section>
+        <h2>Client authentication</h2>
+        <p>How your client proves its identity to the authorization server.</p>
+        <ul>
+          <li class="fragment">Asymmetric cryptography is <strong>recommended</strong> — mTLS or <code>private_key_jwt</code></li>
+          <li class="fragment">Avoids storing sensitive symmetric secrets on the server</li>
+          <li class="fragment">If a private key leaks, only that client is affected — not the whole system</li>
+          <li class="fragment">Public clients (SPAs, mobile) cannot keep secrets — use PKCE instead</li>
+        </ul>
+        <aside class="notes">
+          The distinction between public and confidential clients is important here. Confidential clients (server-side apps) can hold a secret or key. Public clients cannot — they run in environments the user controls, so PKCE does the work of the secret.
+        </aside>
+      </section>
+
+      <!-- 09: Key Attacks ────────────────────────────── -->
+      <section>
+        <h2>Key attacks to understand</h2>
+        <div class="three-col">
+          <div class="fragment">
+            <h3 class="accent">Mix-up</h3>
+            <p>Attacker redirects to honest AS but intercepts code for malicious use. Defend with <code>iss</code> param (RFC 9207).</p>
+          </div>
+          <div class="fragment">
+            <h3 class="accent">Code injection</h3>
+            <p>Stolen code injected into attacker's own session. PKCE makes the code useless without the original verifier.</p>
+          </div>
+          <div class="fragment">
+            <h3 class="accent">CSRF</h3>
+            <p>Forged cross-site request initiates auth flow as victim. PKCE or <code>state</code> parameter provides protection.</p>
           </div>
         </div>
         <aside class="notes">
-          Three verbs, three concepts. Keep it tight.
+          Each of these maps to attacker types from the threat model. Mix-up → A1. Code injection → A3. CSRF → A1. Walk through one in detail if the intern wants to dig in.
         </aside>
       </section>
 
-      <!-- 08: Code — Before ──────────────────────────── -->
+      <!-- 10: More Attacks ────────────────────────────── -->
       <section>
-        <h2>Before [Solution]</h2>
-        <pre><code class="language-python" data-trim data-noescape>
-# The old way — [describe the problem in one line]
-def example_before():
-    result = old_api.do_thing(
-        param="broad_value",    # too permissive
-        # missing: expiry, audit, scoping
-    )
-    return result
-        </code></pre>
-        <aside class="notes">
-          Show the familiar pattern, then point out what's missing.
-        </aside>
-      </section>
-
-      <!-- 09: Code — After ───────────────────────────── -->
-      <section>
-        <h2>With [Solution]</h2>
-        <pre><code class="language-python" data-trim data-noescape>
-# The new way — [describe the improvement]
-def example_after(context):
-    result = new_api.do_thing(
-        scopes=context.required_scopes(),   # minimal
-        ttl=context.estimated_duration(),   # time-limited
-        audit_label=context.id              # traceable
-    )
-    return result
-        </code></pre>
-        <aside class="notes">
-          Same interface shape, dramatically different posture.
-        </aside>
-      </section>
-
-      <!-- 10: Demo / Playground ──────────────────────── -->
-      <section>
-        <h2>Try it yourself</h2>
-        <p class="large accent">[resource URL or tool name]</p>
-        <p>[One-line description of what they can do here.]</p>
+        <h2>More attacks to know</h2>
         <ul>
-          <li class="fragment">[Thing they'll experience]</li>
-          <li class="fragment">[Thing they'll experience]</li>
-          <li class="fragment">[Thing they'll experience]</li>
+          <li class="fragment"><span class="accent">Credential leakage via referrer/history</span> — codes in URLs end up in browser history and referrer headers. Use <code>Referrer-Policy: no-referrer</code> and form post response mode.</li>
+          <li class="fragment"><span class="accent">Access token injection</span> — stolen token injected into implicit flow. Another reason to avoid implicit grant.</li>
+          <li class="fragment"><span class="accent">307 redirect</span> — preserves request body, can forward credentials to attacker. AS must not use 307 when credentials are in transit.</li>
+          <li class="fragment"><span class="accent">Clickjacking</span> — authorization endpoint framed in attacker's page. Use <code>X-Frame-Options</code> or <code>frame-ancestors</code> CSP.</li>
         </ul>
         <aside class="notes">
-          Optionally demo live here.
+          These are less obvious but important. The 307 redirect one surprises people — it's an HTTP spec quirk that OAuth implementations must explicitly guard against.
         </aside>
       </section>
 
-      <!-- 11: Challenge / Quote ──────────────────────── -->
+      <!-- 11: Compliant client code ──────────────────── -->
       <section>
-        <blockquote>
-          "[Provocative question or challenge that lands the stakes for the audience.]"
-        </blockquote>
+        <h2>Putting it together</h2>
+        <pre><code class="language-python" data-trim data-noescape>
+import hashlib, secrets, base64
+
+# PKCE — fresh verifier per request (never reuse)
+verifier  = secrets.token_urlsafe(64)
+digest    = hashlib.sha256(verifier.encode()).digest()
+challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+auth_params = {
+    "response_type": "code",
+    "client_id":     CLIENT_ID,
+    "redirect_uri":  EXACT_REDIRECT_URI,       # exact match only
+    "scope":         "openid profile",
+    "state":         secrets.token_urlsafe(16), # CSRF protection
+    "code_challenge": challenge,
+    "code_challenge_method": "S256",            # never plain
+    "resource":      "https://api.example.com", # audience restriction (RFC 8707)
+}
+
+token_params = {
+    "grant_type":    "authorization_code",
+    "code":          authorization_code,
+    "redirect_uri":  EXACT_REDIRECT_URI,
+    "code_verifier": verifier,                  # proves legitimacy
+}
+        </code></pre>
         <aside class="notes">
-          Pause. Let them sit with it.
+          This single example demonstrates: PKCE with S256, exact redirect URI, state for CSRF, audience restriction, and the verifier at token exchange. Ask the intern to identify which RFC requirement each line satisfies.
         </aside>
       </section>
 
-      <!-- 12: Call to Action ──────────────────────────── -->
-      <section class="slide-cta">
-        <h2>[Action phrase.]</h2>
-        <h2 class="accent">[Outcome or aspiration.]</h2>
-        <p class="fragment muted" style="margin-top: 1.5em;">[resource] &nbsp;·&nbsp; [@handle]</p>
+      <!-- 12: Infrastructure hygiene ────────────────── -->
+      <section>
+        <h2>Infrastructure hygiene</h2>
+        <ul>
+          <li class="fragment">End-to-end TLS required — follow BCP 195 cipher suite guidance</li>
+          <li class="fragment">Publish AS metadata (RFC 8414) — clients should discover configuration, not hardcode it</li>
+          <li class="fragment">CORS: allowed at token and metadata endpoints, <strong>never</strong> at the authorization endpoint</li>
+          <li class="fragment">postMessage flows: strictly validate both sender and receiver origins</li>
+          <li class="fragment">TLS-terminating proxies: ensure the internal path to AS/RS is also secured</li>
+        </ul>
         <aside class="notes">
-          Thank you. Open for questions.
+          AS metadata discovery matters because it prevents misconfiguration. If a client discovers the token endpoint dynamically and verifies the issuer, it's much harder for an attacker to redirect it to a malicious endpoint.
+        </aside>
+      </section>
+
+      <!-- 13: MUST / MUST NOT summary ───────────────── -->
+      <section>
+        <h2>Quick reference</h2>
+        <div class="two-col">
+          <div>
+            <p class="label">MUST / required</p>
+            <ul style="margin: 0; font-size: 0.7em;">
+              <li>Exact redirect URI matching (AS)</li>
+              <li>Support and enforce PKCE (AS)</li>
+              <li>Use PKCE with S256 (public clients)</li>
+              <li>Sender-constrain or rotate refresh tokens (public clients)</li>
+              <li>End-to-end TLS</li>
+            </ul>
+          </div>
+          <div>
+            <p class="label">MUST NOT / prohibited</p>
+            <ul style="margin: 0; font-size: 0.7em;">
+              <li>Resource Owner Password Credentials grant</li>
+              <li>Implicit grant (strongly avoid)</li>
+              <li><code>http://</code> redirect URIs (except localhost)</li>
+              <li>Open redirectors on client or AS</li>
+              <li>CORS at the authorization endpoint</li>
+            </ul>
+          </div>
+        </div>
+        <aside class="notes">
+          Good reference slide to come back to. Quiz the intern: for each item, can they explain why it's required or prohibited?
+        </aside>
+      </section>
+
+      <!-- 14: CTA ────────────────────────────────────── -->
+      <section class="slide-cta">
+        <h2>Read it. Apply it.</h2>
+        <h2 class="accent">Then read it again.</h2>
+        <p class="fragment muted" style="margin-top: 1.5em;">rfc9700 &nbsp;·&nbsp; RFC 7636 (PKCE) &nbsp;·&nbsp; RFC 9449 (DPoP) &nbsp;·&nbsp; RFC 8707 (resource indicators)</p>
+        <aside class="notes">
+          RFC 9700 is the entry point — but each referenced RFC goes deeper. Encourage reading the threat model sections specifically; they explain the "why" behind every rule.
         </aside>
       </section>
 
